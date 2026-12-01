@@ -1,5 +1,7 @@
 # Zosimix
 
+[![CI](https://github.com/armanokluoglu/Zosimix/actions/workflows/ci.yml/badge.svg)](https://github.com/armanokluoglu/Zosimix/actions/workflows/ci.yml)
+
 **Zosimix turns Claude Code into a mix engineer that can't hear: a plugin with measurement tools, a diagnosis playbook and FL Studio integration, plus the evaluation harness and benchmark that prove it works.**
 
 <!-- The demo video goes here (DESIGN.md §6). -->
@@ -126,6 +128,8 @@ Python 3.11+ with [uv](https://docs.astral.sh/uv/):
 uv sync --extra dev
 uv run pytest
 ```
+
+[CI](.github/workflows/ci.yml) runs the tests on Windows and Linux with Python 3.11 and 3.12, runs ruff, checks that the script inside FL compiles on Python 3.9, and fails if any audio file is committed. 18 end-to-end runner tests need the real songs, so they skip in CI and run locally.
 
 Audio is never committed. Fetch AlbumDB songs straight from Zenodo with `python -m zosimix.datasets.albumdb fetch 01 10`. MoisesDB needs its zip from [music.ai](https://music.ai/research/) and `python -m zosimix.datasets.moisesdb import <zip> <track ids>`. The task sets in [tasks/](tasks) are committed.
 

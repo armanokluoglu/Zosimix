@@ -677,3 +677,21 @@ These are what FL 20.9.2 *reports* for each knob position. What the knobs do to 
   - six leftover run workspaces in `C:\zosimix\ws` (about 6 GB);
   - the local `.claude/launch.json`.
   `C:\zosimix\fl\work` (368 MB of calibration and parity projects and renders) is kept as calibration evidence.
+
+**D89 — Continuous integration with GitHub Actions** · 2026-12-01 · accepted (owner: "let's add a github actions CI workflow")
+- *Workflow:* `.github/workflows/ci.yml`, on every push to `main`, every pull request, and by hand. Three jobs run in parallel:
+  - **test:** pytest on `windows-latest` (the primary platform) and `ubuntu-latest`, Python 3.11 and 3.12, as a 2×2 matrix with `fail-fast: false`, so one failing combination doesn't hide the others.
+  - **lint:** `ruff check`, with findings shown as annotations on the changed lines.
+  - **rules:** the two hard rules from CLAUDE.md that code can check. The script inside FL must compile on a real Python 3.9 (FL 20.9.2's embedded interpreter), and no audio file may be tracked (no dataset audio in git).
+- *Tooling:* `astral-sh/setup-uv` installs Python, creates and activates a virtual environment, and caches packages keyed on `pyproject.toml`, matching the project's uv convention. Actions are pinned to their current major versions (`checkout@v7`, `setup-uv@v10`). The jobs get read-only repository permissions, a timeout, and a concurrency group that cancels a superseded run on the same branch.
+- *Installed without the `fl` extra:* this also checks the promise that everything outside the FL bridge works without mido and python-rtmidi.
+- *What CI can't cover:* 18 end-to-end runner tests need the real songs (about 17 GB, never committed), so they skip with "real songs not present" (`-rs` lists them in the log). Nothing in CI talks to FL Studio, loopMIDI or Claude. Checked first in a fresh clone with no data and no `fl` extra: 194 passed, 18 skipped.
+- *Ruff pinned to `>=0.17,<0.18`:* the old `>=0.6` let in a release that switched on new default rules (BLE001, PLW1510), which turned four existing lines into lint errors with no code change. Pinning to a minor version keeps CI reproducible; raising it is a deliberate change. The four lines:
+  - three broad `except Exception` in `fl_bridge/device_Zosimix.py`, marked `# noqa: BLE001` with the reason, because they are deliberate: inside FL any error must become an `err` reply, or the client waits until it times out;
+  - an explicit `check=False` in `spike/render_test.py`.
+  Comments only in the FL script, so the copy installed in FL needs no update.
+- *README:* a CI badge at the top, and one paragraph under "Running it".
+
+**D90 — Pin setup-uv to a commit** · 2026-12-01 · accepted (owner: PR #1's checks all failed with "Unable to resolve action `astral-sh/setup-uv@v10`")
+- *Cause:* D89 assumed every action keeps a moving major tag (`@v10`) like `actions/checkout@v7`. setup-uv stopped publishing those after `v7`; it only has exact releases (`v10.4.0`). The latest-release API reported `v10.4.0`, and D89 took the major from it without checking that the tag `v10` existed.
+- *Fix:* `astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0`, in all three jobs. A full commit SHA is GitHub's recommended way to pin a third-party action: a tag can be moved to different code, a commit can't. The trailing comment says which release it is, and both are raised together. `actions/checkout@v7` stays on its major tag: it exists, and it's GitHub's own action.

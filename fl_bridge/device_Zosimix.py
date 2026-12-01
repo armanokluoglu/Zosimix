@@ -123,7 +123,7 @@ def _cmd_param_info(args):
     value = plugins.getParamValue(param, track, slot)
     try:
         shown = plugins.getParamValueString(param, track, slot).replace(" ", "_") or "-"
-    except Exception:
+    except Exception:  # noqa: BLE001 - some plugins have no display string; "-" stands in
         shown = "-"
     return [name, repr(value), shown]
 
@@ -179,7 +179,7 @@ def _cmd_has(args):
         try:
             found = __import__(module)
             ok = hasattr(found, attr) if attr else True
-        except Exception:
+        except Exception:  # noqa: BLE001 - any failure to import means "not available here"
             ok = False
         out.append("1" if ok else "0")
     return out
@@ -243,5 +243,5 @@ def OnSysEx(event):
         return
     try:
         _reply(req_id + " ok " + " ".join(handler(args)))
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - every error must become an "err" reply, or the client waits until it times out
         _reply(req_id + " err " + type(exc).__name__ + ":" + str(exc).replace(" ", "_"))
