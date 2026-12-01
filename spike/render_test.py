@@ -32,7 +32,8 @@ POLL_S = 1.0
 
 
 def fl_already_running() -> bool:
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq FL64.exe"], capture_output=True, text=True).stdout
+    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq FL64.exe"], capture_output=True, text=True,
+                         check=False).stdout
     return "FL64.exe" in out
 
 

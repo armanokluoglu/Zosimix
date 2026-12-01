@@ -1,0 +1,106 @@
+# Continuous integration for Zosimix (D89).
+#
+# Runs on every push to main and every pull request, and can be started by hand from the
+# Actions tab. Three jobs run in parallel:
+#   test   pytest on Windows (the primary platform) and Linux, Python 3.11 and 3.12
+#   lint   ruff
+#   rules  checks for the project's hard rules in CLAUDE.md that code can enforce
+#
+# What CI can't cover: 18 end-to-end runner tests need the real songs (about 17 GB of
+# dataset audio, which must never be committed), so they skip here and run locally. Nothing
+# here talks to FL Studio, loopMIDI or Claude: those need a desktop and a Pro login.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: the jobs only read the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run still going for the old one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false        # one failing combination doesn't cancel the others
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v7
+
+      # uv installs the requested Python, creates .venv and puts it on PATH, and caches
+      # downloaded packages between runs, keyed on pyproject.toml.
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: ${{ matrix.python }}
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+
+      # Core and dev dependencies only. Leaving out the "fl" extra (mido, python-rtmidi) also
+      # checks that everything outside the FL bridge works without it, as the code promises.
+      - name: Install
+        run: uv pip install -e ".[dev]"
+
+      # -rs lists every skipped test with its reason, so the skips stay visible in the log.
+      - name: Run tests
+        run: python -m pytest -q -rs
+
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+          activate-environment: true
+          enable-cache: true
+          cache-dependency-glob: pyproject.toml
+      - name: Install
+        run: uv pip install -e ".[dev]"
+      # --output-format=github turns each finding into an annotation on the changed line.
+      - name: Ruff
+        run: ruff check --output-format=github .
+
+  rules:
+    name: Project rules
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      # CLAUDE.md: the script inside FL runs on FL 20.9.2's embedded Python 3.9. Compiling it
+      # with a real 3.9 catches any newer syntax (match, parenthesised context managers, ...).
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.9"
+          activate-environment: true
+          enable-cache: false   # nothing is installed here, so there is nothing to cache
+      - name: FL script compiles on Python 3.9
+        run: python -m py_compile fl_bridge/device_Zosimix.py
+
+      # CLAUDE.md: no dataset audio in git. The repo ships download scripts and task
+      # definitions only, so any committed audio file is a licensing mistake.
+      - name: No audio files committed
+        run: |
+          audio=$(git ls-files -- '*.wav' '*.flac' '*.mp3' '*.aif' '*.aiff' '*.ogg' '*.m4a')
+          if [ -n "$audio" ]; then
+            echo "::error::Dataset audio must not be committed (CLAUDE.md):"
+            echo "$audio"
+            exit 1
+          fi
+          echo "No audio files are tracked."
