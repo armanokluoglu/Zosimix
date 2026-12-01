@@ -691,3 +691,7 @@ These are what FL 20.9.2 *reports* for each knob position. What the knobs do to 
   - an explicit `check=False` in `spike/render_test.py`.
   Comments only in the FL script, so the copy installed in FL needs no update.
 - *README:* a CI badge at the top, and one paragraph under "Running it".
+
+**D90 — Pin setup-uv to a commit** · 2026-12-01 · accepted (owner: PR #1's checks all failed with "Unable to resolve action `astral-sh/setup-uv@v10`")
+- *Cause:* D89 assumed every action keeps a moving major tag (`@v10`) like `actions/checkout@v7`. setup-uv stopped publishing those after `v7`; it only has exact releases (`v10.4.0`). The latest-release API reported `v10.4.0`, and D89 took the major from it without checking that the tag `v10` existed.
+- *Fix:* `astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d  # v10.4.0`, in all three jobs. A full commit SHA is GitHub's recommended way to pin a third-party action: a tag can be moved to different code, a commit can't. The trailing comment says which release it is, and both are raised together. `actions/checkout@v7` stays on its major tag: it exists, and it's GitHub's own action.
